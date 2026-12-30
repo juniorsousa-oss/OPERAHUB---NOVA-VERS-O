@@ -40,7 +40,7 @@ class BrandAndSidebarTests(TestCase):
         self.assertIn("@media(max-width:860px)",css)
         self.assertEqual(css.count("{"),css.count("}"))
 
-    def test_external_wallpaper_exactly_matches_login_color_and_motif(self):
+    def test_external_wallpaper_preserves_institutional_palette_and_login_approved_artwork(self):
         premium=(ROOT/"static/premium.css").read_text()
         exterior=(ROOT/"static/exterior-frame.css").read_text()
         for color in (
@@ -49,8 +49,10 @@ class BrandAndSidebarTests(TestCase):
             "rgba(70,49,22,.22)",
             "#46341b 0%,#312b25 47%,#192a3d 100%",
         ):
-            self.assertIn(color,premium)
             self.assertIn(color,exterior)
+        # The approved login artwork superseded the former tiled login gradient.
+        self.assertIn("opera-login-approved-premium-v1.svg",premium)
+        self.assertIn("background-repeat:no-repeat",premium)
         self.assertIn("background:url(\"/static/nexon-connections.svg\") center/560px auto repeat",exterior)
         self.assertIn("opacity:.12",exterior)
         self.assertIn("pointer-events:none",exterior)
