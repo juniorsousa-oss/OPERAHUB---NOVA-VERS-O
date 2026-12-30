@@ -52,7 +52,8 @@ class GlobalInstitutionalBrandTests(TestCase):
         self.signin("setta")
         with patch.object(opera,"load_bootstrap",return_value=bootstrap_for("setta")), \
              patch.object(opera,"load_users",return_value=[]), \
-             patch.object(opera,"asset_data",return_value=""):
+             patch.object(opera,"asset_data",return_value=""), \
+             patch.object(opera,"sb_rpc",return_value=0):
             response=self.client.get("/configuracoes",headers=SETTA)
         self.assertEqual(response.status_code,200)
         page=response.get_data(as_text=True)
@@ -77,14 +78,14 @@ class GlobalInstitutionalBrandTests(TestCase):
     def test_client_admin_direct_post_cannot_modify_institutional_brand(self):
         self.signin("setta")
         with patch.object(opera,"load_bootstrap",return_value=bootstrap_for("setta")), \
-             patch.object(opera,"sb_rpc") as rpc:
+             patch.object(opera,"sb_rpc",return_value=0) as rpc:
             response=self.client.post("/configuracoes",headers=SETTA,data={
                 "config_action":"save_institutional_brand",
                 "institutional_csrf_token":"example-csrf",
                 "remove_institutional_brand":"on",
             })
         self.assertEqual(response.status_code,403)
-        rpc.assert_not_called()
+        rpc.assert_called_once_with("operahub_session_epoch_v1", {"p_user_id":"admin-test-setta", "p_organization_slug":"setta"})
 
     def test_base_admin_can_still_update_global_asset(self):
         self.signin("opera-hub-demo")

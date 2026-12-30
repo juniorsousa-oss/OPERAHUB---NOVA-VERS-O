@@ -1935,7 +1935,7 @@ def login():
         auth_error = False
         try:
             rows = sb_rpc(
-                "operahub_auth_user_v3",
+                "operahub_auth_user_v4" if organization["slug"] == "setta" else "operahub_auth_user_v3",
                 {
                     "p_organization_slug": organization["slug"],
                     "p_login": login_id,
@@ -1954,6 +1954,8 @@ def login():
             user = rows[0]
             session.clear()
             session["user_id"] = str(user["id"])
+            if organization["slug"] == "setta":
+                session["session_epoch"] = int(user["session_epoch"])
             session["username"] = user["username"]
             session["user_name"] = user["full_name"]
             session["user_email"] = user.get("email") or ""
@@ -1974,7 +1976,8 @@ def login():
 
         legacy_admin_match = (
             admin_enabled()
-            and password == app.config["ADMIN_PASSWORD"]
+            and normalize_username(login_id) == "admin"
+            and hmac.compare_digest(password.encode("utf-8"), app.config["ADMIN_PASSWORD"].encode("utf-8"))
         )
         if organization.get("mode") == "demo":
             legacy_admin_match = (
@@ -2050,6 +2053,28 @@ def reject_unknown_tenant():
     if int(organization.get("id") or 0) <= 0:
         abort(404)
 
+    return None
+
+
+@app.before_request
+def validate_setta_session():
+    """Reject pre-rotation signed cookies before rendering or any protected route."""
+    if request.path in ("/healthz", "/login", "/logout") or request.path.startswith("/static/"):
+        return None
+    if not session.get("user_id") or session.get("organization_slug") != "setta" or active_organization_slug() != "setta":
+        return None
+    try:
+        epoch = sb_rpc("operahub_session_epoch_v1", {
+            "p_user_id": session["user_id"],
+            "p_organization_slug": "setta",
+        })
+    except Exception:
+        # A temporary backend outage must never permit use of a revoked cookie.
+        return "Não foi possível validar sua sessão. Tente novamente.", 503
+    if type(epoch) is not int or epoch != session.get("session_epoch", 0):
+        session.clear()
+        flash("Sua sessão foi encerrada. Entre novamente.", "warning")
+        return redirect(url_for("login"))
     return None
 
 
